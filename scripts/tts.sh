@@ -1,38 +1,31 @@
 #!/bin/bash
-# Fish Audio TTS Script (Updated for API v1 - s1 model)
-# Usage: ./tts.sh "text to speak" [output.mp3] [speed] [volume]
-#
-# Parameters:
-#   text     - Text to convert to speech (required)
-#   output   - Output file path (default: /tmp/fish_tts_<timestamp>.mp3)
-#   speed    - Speech speed 0.5-2.0 (default: 1.0)
-#   volume   - Volume 0.1-2.0 (default: 1.0)
+# Fish Audio TTS Script
+# Usage: ./tts.sh "text to speak" [output.mp3]
 #
 # Environment:
 #   FISH_API_KEY      - API key (required)
 #   FISH_REFERENCE_ID - Voice model ID (default: 0bb80f15ff69492ea36f67174250cdb1)
-#   FISH_MODEL        - TTS model: s1, speech-1.6, speech-1.5 (default: s1)
-#   FISH_TEMPERATURE  - Expressiveness 0-1 (default: 0.7)
+#   FISH_MODEL        - TTS model (default: s1)
+#
+# Models:
+#   s1         - 最新模型（預設，推薦）
+#   speech-1.6 - 舊版模型（備用，某些聲音效果較好）
 
 set -e
 
 TEXT="$1"
 OUTPUT="${2:-/tmp/fish_tts_$(date +%s).mp3}"
-SPEED="${3:-1.0}"
-VOLUME="${4:-1.0}"
 
 REFERENCE_ID="${FISH_REFERENCE_ID:-0bb80f15ff69492ea36f67174250cdb1}"
 MODEL="${FISH_MODEL:-s1}"
-TEMPERATURE="${FISH_TEMPERATURE:-0.7}"
 
 if [ -z "$TEXT" ]; then
-    echo "Usage: $0 \"text to speak\" [output.mp3] [speed] [volume]" >&2
+    echo "Usage: $0 \"text to speak\" [output.mp3]" >&2
     echo "" >&2
     echo "Environment variables:" >&2
     echo "  FISH_API_KEY       - API key (required)" >&2
     echo "  FISH_REFERENCE_ID  - Voice model ID" >&2
-    echo "  FISH_MODEL         - s1 (default), speech-1.6, speech-1.5" >&2
-    echo "  FISH_TEMPERATURE   - Expressiveness 0-1 (default: 0.7)" >&2
+    echo "  FISH_MODEL         - s1 (default) or speech-1.6" >&2
     exit 1
 fi
 
@@ -44,6 +37,7 @@ fi
 # Escape text for JSON
 TEXT_ESCAPED=$(echo "$TEXT" | jq -Rs '.')
 
+# === 預設版本：s1 模型 + 簡單參數 ===
 curl -s --request POST \
     --url "https://api.fish.audio/v1/tts" \
     --header "Authorization: Bearer $FISH_API_KEY" \
@@ -53,18 +47,23 @@ curl -s --request POST \
     --data "{
         \"text\": $TEXT_ESCAPED,
         \"reference_id\": \"$REFERENCE_ID\",
-        \"format\": \"mp3\",
-        \"mp3_bitrate\": 128,
-        \"normalize\": true,
-        \"latency\": \"normal\",
-        \"temperature\": $TEMPERATURE,
-        \"top_p\": 0.7,
-        \"repetition_penalty\": 1.2,
-        \"prosody\": {
-            \"speed\": $SPEED,
-            \"volume\": $VOLUME
-        }
+        \"format\": \"mp3\"
     }"
+
+# === 備用版本：speech-1.6 舊模型 ===
+# 如果預設版本效果不好，可以改用這個：
+# MODEL="speech-1.6"
+# curl -s --request POST \
+#     --url "https://api.fish.audio/v1/tts" \
+#     --header "Authorization: Bearer $FISH_API_KEY" \
+#     --header "Content-Type: application/json" \
+#     --header "model: speech-1.6" \
+#     --output "$OUTPUT" \
+#     --data "{
+#         \"text\": $TEXT_ESCAPED,
+#         \"reference_id\": \"$REFERENCE_ID\",
+#         \"format\": \"mp3\"
+#     }"
 
 # Verify output is valid audio (not error JSON)
 if file "$OUTPUT" | grep -q "Audio\|MPEG"; then
